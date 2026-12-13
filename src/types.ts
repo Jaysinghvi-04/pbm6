@@ -13,6 +13,7 @@ export type PaymentStatus = 'Paid' | 'Partially Paid' | 'Pending';
 
 export type DeskMirror = 'left' | 'right';
 export type DeskEdge = 'bottom' | 'top' | 'right';
+export type DeskLayout = 'l-standard' | 'l-tall' | 'double-horizontal' | 'l-with-bottom-bar';
 
 export interface StallCatalogItem {
   stallNumber: number;
@@ -30,6 +31,7 @@ export interface StallCatalogItem {
   rotate: number;
   deskEdge: DeskEdge;
   deskMirror: DeskMirror;
+  deskLayout: DeskLayout;
 }
 
 export interface BookingRecord {

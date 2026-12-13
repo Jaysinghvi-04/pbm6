@@ -15,13 +15,80 @@ interface GroundLayoutProps {
   onSelectStall: (stall: StallCatalogItem) => void;
 }
 
-function getDeskPath(width: number, height: number, edge: 'bottom' | 'top' | 'right', mirror: 'left' | 'right'): string {
-  // Exact L-shaped counter inside each stall matching Page 1 PDF
+function getDeskPaths(
+  width: number,
+  height: number,
+  edge: 'bottom' | 'top' | 'right',
+  mirror: 'left' | 'right',
+  layout: StallCatalogItem['deskLayout'],
+): string[] {
   const pad = 4;
-  const armThick = 11;
-  const shortLen = 28;
   const hw = width / 2;
   const hh = height / 2;
+
+  if (layout === 'double-horizontal') {
+    const barH = 9;
+    const halfBarW = 22;
+    const yTop = -hh + pad;
+    const yBottomBar = hh - pad - barH;
+    return [
+      `M ${-halfBarW} ${yTop} H ${halfBarW} V ${yTop + barH} H ${-halfBarW} Z`,
+      `M ${-halfBarW} ${yBottomBar} H ${halfBarW} V ${yBottomBar + barH} H ${-halfBarW} Z`,
+    ];
+  }
+
+  if (layout === 'l-tall') {
+    const armThick = 10;
+    const yTop = -hh + pad;
+    const yInner = yTop + armThick;
+    const yBottom = hh - pad;
+    if (mirror === 'left') {
+      const xLeft = -hw + pad;
+      const xInner = xLeft + armThick;
+      const xRight = hw - pad - 18;
+      return [
+        `M ${xLeft} ${yBottom} L ${xInner} ${yBottom} L ${xInner} ${yInner} L ${xRight} ${yInner} L ${xRight} ${yTop} L ${xLeft} ${yTop} Z`,
+      ];
+    }
+    const xRight = hw - pad;
+    const xInner = xRight - armThick;
+    const xLeft = -hw + pad + 18;
+    return [
+      `M ${xRight} ${yBottom} L ${xInner} ${yBottom} L ${xInner} ${yInner} L ${xLeft} ${yInner} L ${xLeft} ${yTop} L ${xRight} ${yTop} Z`,
+    ];
+  }
+
+  if (layout === 'l-with-bottom-bar') {
+    const armThick = 9.5;
+    const barH = 9;
+    const yTop = -hh + pad;
+    const yInner = yTop + armThick;
+    const yBarBottom = hh - pad;
+    const yBarTop = yBarBottom - barH;
+    const yArmBottom = yBarTop - 5.5;
+    if (mirror === 'left') {
+      const xLeft = -hw + pad;
+      const xInner = xLeft + armThick;
+      const xTopRight = hw - pad - 20;
+      const xBarRight = xLeft + 54;
+      return [
+        `M ${xLeft} ${yArmBottom} L ${xInner} ${yArmBottom} L ${xInner} ${yInner} L ${xTopRight} ${yInner} L ${xTopRight} ${yTop} L ${xLeft} ${yTop} Z`,
+        `M ${xLeft} ${yBarTop} H ${xBarRight} V ${yBarBottom} H ${xLeft} Z`,
+      ];
+    }
+    const xRight = hw - pad;
+    const xInner = xRight - armThick;
+    const xTopLeft = -hw + pad + 20;
+    const xBarLeft = xRight - 54;
+    return [
+      `M ${xRight} ${yArmBottom} L ${xInner} ${yArmBottom} L ${xInner} ${yInner} L ${xTopLeft} ${yInner} L ${xTopLeft} ${yTop} L ${xRight} ${yTop} Z`,
+      `M ${xBarLeft} ${yBarTop} H ${xRight} V ${yBarBottom} H ${xBarLeft} Z`,
+    ];
+  }
+
+  // Standard L-shaped counter (Stalls 1..43)
+  const armThick = 11;
+  const shortLen = 28;
 
   if (edge === 'bottom') {
     const yBottom = hh - pad;
@@ -31,13 +98,17 @@ function getDeskPath(width: number, height: number, edge: 'bottom' | 'top' | 'ri
       const xInner = xLeft + armThick;
       const xRight = hw - pad - 12;
       const yTop = yBottom - shortLen;
-      return `M ${xLeft} ${yTop} L ${xInner} ${yTop} L ${xInner} ${yInner} L ${xRight} ${yInner} L ${xRight} ${yBottom} L ${xLeft} ${yBottom} Z`;
+      return [
+        `M ${xLeft} ${yTop} L ${xInner} ${yTop} L ${xInner} ${yInner} L ${xRight} ${yInner} L ${xRight} ${yBottom} L ${xLeft} ${yBottom} Z`,
+      ];
     } else {
       const xRight = hw - pad;
       const xInner = xRight - armThick;
       const xLeft = -hw + pad + 12;
       const yTop = yBottom - shortLen;
-      return `M ${xRight} ${yTop} L ${xInner} ${yTop} L ${xInner} ${yInner} L ${xLeft} ${yInner} L ${xLeft} ${yBottom} L ${xRight} ${yBottom} Z`;
+      return [
+        `M ${xRight} ${yTop} L ${xInner} ${yTop} L ${xInner} ${yInner} L ${xLeft} ${yInner} L ${xLeft} ${yBottom} L ${xRight} ${yBottom} Z`,
+      ];
     }
   }
 
@@ -49,13 +120,17 @@ function getDeskPath(width: number, height: number, edge: 'bottom' | 'top' | 'ri
     const xInner = xLeft + armThick;
     const xRight = hw - pad - 12;
     const yBottom = yTop + shortLen;
-    return `M ${xLeft} ${yBottom} L ${xInner} ${yBottom} L ${xInner} ${yInner} L ${xRight} ${yInner} L ${xRight} ${yTop} L ${xLeft} ${yTop} Z`;
+    return [
+      `M ${xLeft} ${yBottom} L ${xInner} ${yBottom} L ${xInner} ${yInner} L ${xRight} ${yInner} L ${xRight} ${yTop} L ${xLeft} ${yTop} Z`,
+    ];
   } else {
     const xRight = hw - pad;
     const xInner = xRight - armThick;
     const xLeft = -hw + pad + 12;
     const yBottom = yTop + shortLen;
-    return `M ${xRight} ${yBottom} L ${xInner} ${yBottom} L ${xInner} ${yInner} L ${xLeft} ${yInner} L ${xLeft} ${yTop} L ${xRight} ${yTop} Z`;
+    return [
+      `M ${xRight} ${yBottom} L ${xInner} ${yBottom} L ${xInner} ${yInner} L ${xLeft} ${yInner} L ${xLeft} ${yTop} L ${xRight} ${yTop} Z`,
+    ];
   }
 }
 
@@ -239,8 +314,19 @@ export const GroundLayout: React.FC<GroundLayoutProps> = ({
               strokeWidth="4.5"
               strokeLinejoin="miter"
             />
-            {/* Bottom-left wall from West corner to Stall 58 */}
-            <line x1="78" y1="615" x2="348" y2="615" stroke="#1E293B" strokeWidth="4.5" />
+            {/* Bottom-left wall from West corner across Stalls 58..54 */}
+            <line x1="78" y1="615" x2="750" y2="615" stroke="#1E293B" strokeWidth="4.5" />
+            {/* Framing border around Stalls 58..54 */}
+            <rect
+              x="350"
+              y="543"
+              width="399"
+              height="70"
+              rx="2"
+              fill="none"
+              stroke="#475569"
+              strokeWidth="1.6"
+            />
             {/* Step down around Hand Wash and across bottom-right stalls 53..44 to Entry 2 */}
             <polyline
               points="750,615 750,728 1705,728"
@@ -725,20 +811,39 @@ export const GroundLayout: React.FC<GroundLayoutProps> = ({
                 ? '#831843'
                 : '#0F172A';
 
-              const deskPath = getDeskPath(
+              const deskPaths = getDeskPaths(
                 stall.width,
                 stall.height,
                 stall.deskEdge,
                 stall.deskMirror,
+                stall.deskLayout,
               );
 
-              // Position the stall number slightly away from the desk edge so it never overlaps desk or B badge
-              const circleCy = stall.deskEdge === 'bottom' ? -6 : 6;
-              const circleCx = isBooked ? -5 : 0;
+              // Position the stall number and optional 'B' badge cleanly away from tables
+              let circleCx = isBooked ? -5 : 0;
+              let circleCy = stall.deskEdge === 'bottom' ? -6 : 6;
+              let bIndicatorX = stall.width / 2 - 11;
+              let bIndicatorY =
+                stall.deskEdge === 'bottom' ? -stall.height / 2 + 12 : stall.height / 2 - 12;
 
-              // Small white 'B' indicator inside booked stalls, positioned in the opposite corner from the desk
-              const bIndicatorX = stall.width / 2 - 11;
-              const bIndicatorY = stall.deskEdge === 'bottom' ? -stall.height / 2 + 12 : stall.height / 2 - 12;
+              if (stall.deskLayout === 'double-horizontal') {
+                circleCx = isBooked ? -5 : 0;
+                circleCy = 0;
+                bIndicatorX = stall.width / 2 - 12;
+                bIndicatorY = 0;
+              } else if (stall.deskLayout === 'l-tall') {
+                circleCx = stall.deskMirror === 'left' ? 3 : -3;
+                circleCy = 4;
+                bIndicatorX =
+                  stall.deskMirror === 'left' ? stall.width / 2 - 12 : -stall.width / 2 + 12;
+                bIndicatorY = stall.height / 2 - 12;
+              } else if (stall.deskLayout === 'l-with-bottom-bar') {
+                circleCx = stall.deskMirror === 'left' ? 3 : -3;
+                circleCy = 0;
+                bIndicatorX =
+                  stall.deskMirror === 'left' ? stall.width / 2 - 12 : -stall.width / 2 + 12;
+                bIndicatorY = -stall.height / 2 + 12;
+              }
 
               const ariaStatus = isBlocked
                 ? 'Blocked / Unavailable'
@@ -790,13 +895,17 @@ export const GroundLayout: React.FC<GroundLayoutProps> = ({
                     className="transition-opacity duration-150 group-hover:opacity-85"
                   />
 
-                  {/* L-Shaped Stall Counter */}
-                  <path
-                    d={deskPath}
-                    fill={deskFill}
-                    stroke={deskStroke}
-                    strokeWidth="1.2"
-                  />
+                  {/* Stall Counter / Table(s) */}
+                  {deskPaths.map((dPath, dIdx) => (
+                    <path
+                      key={dIdx}
+                      d={dPath}
+                      fill={deskFill}
+                      stroke={deskStroke}
+                      strokeWidth="1.2"
+                      strokeLinejoin="round"
+                    />
+                  ))}
 
                   {/* Stall Number Circle */}
                   <circle

@@ -112,6 +112,7 @@ function makeStall(
   rotate: number,
   deskEdge: StallCatalogItem['deskEdge'],
   deskMirror: StallCatalogItem['deskMirror'],
+  deskLayout: StallCatalogItem['deskLayout'] = 'l-standard',
 ): StallCatalogItem {
   const info = RAW_PRICING[stallNumber];
   return {
@@ -129,6 +130,7 @@ function makeStall(
     rotate,
     deskEdge,
     deskMirror,
+    deskLayout,
   };
 }
 
@@ -182,7 +184,7 @@ const centerBottomStalls: StallCatalogItem[] = Array.from({ length: 10 }, (_, id
   );
 });
 
-// Lower-right row stalls 53 down to 44 (left to right, aligned with stalls 14..23)
+// Lower-right row stalls 53 down to 44 (top L-counter alternating left/right + bottom horizontal table)
 const lowerRightStalls: StallCatalogItem[] = Array.from({ length: 10 }, (_, idx) => {
   const stallNumber = 53 - idx;
   return makeStall(
@@ -192,19 +194,24 @@ const lowerRightStalls: StallCatalogItem[] = Array.from({ length: 10 }, (_, idx)
     0,
     'top',
     idx % 2 === 0 ? 'left' : 'right',
+    'l-with-bottom-bar',
   );
 });
 
-// Lower-left row stalls 58 down to 54 (left to right, x = 391 + idx * 79.4, y = 579)
+// Lower-left row stalls 58 down to 54 (58: top-left L, 57-55: double horizontal bars, 54: top-right L)
 const lowerLeftStalls: StallCatalogItem[] = Array.from({ length: 5 }, (_, idx) => {
   const stallNumber = 58 - idx;
+  const deskLayout: StallCatalogItem['deskLayout'] =
+    stallNumber === 58 || stallNumber === 54 ? 'l-tall' : 'double-horizontal';
+  const deskMirror: StallCatalogItem['deskMirror'] = stallNumber === 54 ? 'right' : 'left';
   return makeStall(
     stallNumber,
     391.0 + idx * STEP_X,
     579.0,
     0,
     'top',
-    idx % 2 === 0 ? 'left' : 'right',
+    deskMirror,
+    deskLayout,
   );
 });
 
