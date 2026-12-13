@@ -1,0 +1,379 @@
+{
+  "entities": {
+    "CommitteeUser": {
+      "title": "CommitteeUser",
+      "description": "An authorised organising committee member or super admin who can access the private stall management portal.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication user UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name of the committee member.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Committee member email address.",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "committee"],
+          "description": "Access role within the organising committee."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether this committee account currently has active portal access."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the account was added."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID of the Super Admin who created the account.",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": ["uid", "name", "email", "role", "active", "createdAt", "createdBy"]
+    },
+    "CommitteeInvite": {
+      "title": "CommitteeInvite",
+      "description": "Email-based allowlist entry created by Super Admin for committee members.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["committee"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": ["email", "name", "role", "active", "createdAt", "createdBy"]
+    },
+    "Stall": {
+      "title": "Stall",
+      "description": "Official stall metadata matching PBM 6.0 Layout & Pricing.pdf.",
+      "type": "object",
+      "properties": {
+        "stallNumber": {
+          "type": "integer"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "stallType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "price": {
+          "type": "integer"
+        },
+        "originalMapColour": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "isBookable": {
+          "type": "boolean"
+        }
+      },
+      "required": ["stallNumber", "category", "stallType", "originalMapColour", "isBookable"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Active stall booking record including financial calculations, extra equipment, and payment status. Document ID equals the stallNumber string to enforce uniqueness.",
+      "type": "object",
+      "properties": {
+        "stallNumber": {
+          "type": "integer",
+          "description": "Bookable stall number (2..57 excluding 28 and 39)."
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Full name of the stall owner.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "mobileNumber": {
+          "type": "string",
+          "description": "Validated 10-digit mobile number of the stall owner.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{10}$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Shopping", "Opposite Food Zone", "Food", "Games"],
+          "description": "Fixed official stall category from PBM 6.0 Layout & Pricing.pdf."
+        },
+        "stallPrice": {
+          "type": "integer",
+          "description": "Official fixed stall price from PBM 6.0 pricing chart."
+        },
+        "itemsToBeSold": {
+          "type": "string",
+          "description": "Products or items to be sold at the stall.",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "extraTables": {
+          "type": "integer",
+          "description": "Number of extra tables requested."
+        },
+        "extraElectricPoints": {
+          "type": "integer",
+          "description": "Number of extra electric points requested."
+        },
+        "extraTableCharges": {
+          "type": "integer",
+          "description": "Charges in INR for extra tables."
+        },
+        "extraElectricCharges": {
+          "type": "integer",
+          "description": "Charges in INR for extra electric points."
+        },
+        "totalAmount": {
+          "type": "integer",
+          "description": "Total amount = stallPrice + extraTableCharges + extraElectricCharges."
+        },
+        "amountReceived": {
+          "type": "integer",
+          "description": "Amount received in INR."
+        },
+        "balanceAmount": {
+          "type": "integer",
+          "description": "Outstanding balance = totalAmount - amountReceived."
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["Paid", "Partially Paid", "Pending"],
+          "description": "Automatically derived payment status."
+        },
+        "bookingDate": {
+          "type": "string",
+          "description": "Booking date in YYYY-MM-DD format.",
+          "maxLength": 20
+        },
+        "remarks": {
+          "type": "string",
+          "description": "Additional booking remarks or notes.",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      },
+      "required": [
+        "stallNumber",
+        "ownerName",
+        "mobileNumber",
+        "category",
+        "itemsToBeSold",
+        "createdAt",
+        "updatedAt",
+        "createdBy",
+        "createdByName",
+        "updatedBy",
+        "updatedByName"
+      ]
+    },
+    "BookingAuditLog": {
+      "title": "BookingAuditLog",
+      "description": "Immutable audit trail of stall booking additions, edits, and cancellations.",
+      "type": "object",
+      "properties": {
+        "stallNumber": {
+          "type": "integer"
+        },
+        "action": {
+          "type": "string",
+          "enum": ["CREATED", "UPDATED", "CANCELLED"]
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "mobileNumber": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{10}$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Shopping", "Opposite Food Zone", "Food", "Games"]
+        },
+        "itemsToBeSold": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "performedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "performedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "performedByEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "performedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "stallNumber",
+        "action",
+        "ownerName",
+        "mobileNumber",
+        "category",
+        "itemsToBeSold",
+        "summary",
+        "performedBy",
+        "performedByName",
+        "performedByEmail",
+        "performedAt"
+      ]
+    },
+    "SystemMeta": {
+      "title": "SystemMeta",
+      "description": "Sentinel metadata document tracking one-time stall catalog initialization.",
+      "type": "object",
+      "properties": {
+        "initialized": {
+          "type": "boolean"
+        },
+        "initializedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "initializedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": ["initialized", "initializedAt", "initializedBy"]
+    },
+    "PublicStallStatus": {
+      "title": "PublicStallStatus",
+      "description": "Non-PII summary of booked stall numbers for live layout visibility without exposing personal details.",
+      "type": "object",
+      "properties": {
+        "bookedStalls": {
+          "type": "array",
+          "description": "List of currently booked stall numbers (integers 2..57)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["bookedStalls", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/committee_users/{uid}": {
+      "schema": { "$ref": "#/entities/CommitteeUser" },
+      "description": "Authorised organising committee member accounts."
+    },
+    "/committee_invites/{email}": {
+      "schema": { "$ref": "#/entities/CommitteeInvite" },
+      "description": "Super Admin email allowlist."
+    },
+    "/stalls/{stallId}": {
+      "schema": { "$ref": "#/entities/Stall" },
+      "description": "Official 58-stall catalog matching PBM 6.0 Layout & Pricing.pdf."
+    },
+    "/bookings/{stallId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Active stall bookings keyed by stall number (2..57 excluding 28 and 39)."
+    },
+    "/booking_audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/BookingAuditLog" },
+      "description": "Append-only audit log of all booking mutations."
+    },
+    "/meta/{docId}": {
+      "schema": { "$ref": "#/entities/SystemMeta" },
+      "description": "Initialization sentinel document."
+    },
+    "/public_status/{docId}": {
+      "schema": { "$ref": "#/entities/PublicStallStatus" },
+      "description": "Non-PII live booked stall numbers document ('summary') readable by team viewers."
+    }
+  }
+}

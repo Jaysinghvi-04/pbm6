@@ -1,0 +1,348 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Primitives & Tiered Identity Helpers
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailDocId(emailId) {
+      return emailId is string && emailId.size() >= 5 && emailId.size() <= 120 && emailId.matches('^[^/\\s]+@[^/\\s]+\\.[^/\\s]+$');
+    }
+
+    // Strictly blocks unauthenticated users, anonymous sessions, and unverified emails
+    function isSignedIn() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'jaysinghvi54@gmail.com';
+    }
+
+    function isCommitteeMember() {
+      return isSuperAdmin()
+        || (
+          isSignedIn()
+          && exists(/databases/$(database)/documents/committee_users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/committee_users/$(request.auth.uid)).data.active == true
+          && get(/databases/$(database)/documents/committee_users/$(request.auth.uid)).data.email == request.auth.token.email
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidCommitteeUser(data, uid) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'role', 'active', 'createdAt', 'createdBy'])
+        && data.keys().hasOnly(['uid', 'name', 'email', 'role', 'active', 'createdAt', 'createdBy'])
+        && data.uid == uid
+        && isValidId(data.uid)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && (data.role == 'super_admin' || data.role == 'committee')
+        && data.active is bool
+        && data.createdAt is timestamp
+        && isValidId(data.createdBy);
+    }
+
+    function isValidCommitteeInvite(data, emailId) {
+      return data.keys().hasAll(['email', 'name', 'role', 'active', 'createdAt', 'createdBy'])
+        && data.keys().hasOnly(['email', 'name', 'role', 'active', 'createdAt', 'createdBy'])
+        && data.email == emailId
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.role == 'committee'
+        && data.active is bool
+        && data.createdAt is timestamp
+        && isValidId(data.createdBy);
+    }
+
+    function isValidStall(data, stallId) {
+      return data.keys().hasAll(['stallNumber', 'category', 'stallType', 'price', 'originalMapColour', 'isBookable'])
+        && data.keys().hasOnly(['stallNumber', 'category', 'stallType', 'price', 'originalMapColour', 'isBookable'])
+        && data.stallNumber is int
+        && data.stallNumber >= 1 && data.stallNumber <= 58
+        && string(data.stallNumber) == stallId
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.stallType is string && data.stallType.size() >= 1 && data.stallType.size() <= 30
+        && (data.price == null || (data.price is int && data.price >= 0 && data.price <= 100000))
+        && data.originalMapColour is string && data.originalMapColour.size() >= 4 && data.originalMapColour.size() <= 20
+        && data.isBookable is bool;
+    }
+
+    function isBookableStallId(stallId) {
+      return stallId.matches('^([1-9]|[1-4][0-9]|5[0-8])$')
+        && !(stallId in ['1', '28', '39', '58']);
+    }
+
+    function expectedCategoryForStall(stallNumber) {
+      return (stallNumber >= 55 && stallNumber <= 57)
+        ? 'Games'
+        : (stallNumber >= 44 && stallNumber <= 53)
+        ? 'Food'
+        : ((stallNumber >= 35 && stallNumber <= 38) || (stallNumber >= 40 && stallNumber <= 42))
+        ? 'Opposite Food Zone'
+        : 'Shopping';
+    }
+
+    function expectedPriceForStall(stallNumber) {
+      return (stallNumber >= 55 && stallNumber <= 57)
+        ? 1100
+        : (stallNumber >= 44 && stallNumber <= 53)
+        ? 2500
+        : ((stallNumber >= 35 && stallNumber <= 38) || (stallNumber >= 40 && stallNumber <= 42))
+        ? 3800
+        : (stallNumber == 24)
+        ? 5500
+        : (stallNumber == 33 || stallNumber == 34 || stallNumber == 54)
+        ? 5000
+        : (stallNumber == 43)
+        ? 6500
+        : 3300;
+    }
+
+    function hasAllFinancialFields(data) {
+      return data.keys().hasAll([
+        'stallPrice', 'extraTables', 'extraElectricPoints',
+        'extraTableCharges', 'extraElectricCharges',
+        'totalAmount', 'amountReceived', 'balanceAmount',
+        'paymentStatus', 'bookingDate', 'remarks'
+      ]);
+    }
+
+    function hasValidFinancialFieldsIfPresent(data) {
+      return (!('stallPrice' in data) || (data.stallPrice is int && data.stallPrice == expectedPriceForStall(data.stallNumber)))
+        && (!('extraTables' in data) || (data.extraTables is int && data.extraTables >= 0 && data.extraTables <= 50))
+        && (!('extraElectricPoints' in data) || (data.extraElectricPoints is int && data.extraElectricPoints >= 0 && data.extraElectricPoints <= 50))
+        && (!('extraTableCharges' in data) || (data.extraTableCharges is int && data.extraTableCharges >= 0 && data.extraTableCharges <= 100000))
+        && (!('extraElectricCharges' in data) || (data.extraElectricCharges is int && data.extraElectricCharges >= 0 && data.extraElectricCharges <= 100000))
+        && (!('totalAmount' in data) || (
+          'stallPrice' in data && 'extraTableCharges' in data && 'extraElectricCharges' in data
+          && data.totalAmount is int
+          && data.totalAmount == data.stallPrice + data.extraTableCharges + data.extraElectricCharges
+        ))
+        && (!('amountReceived' in data) || (
+          'totalAmount' in data
+          && data.amountReceived is int
+          && data.amountReceived >= 0
+          && data.amountReceived <= data.totalAmount
+        ))
+        && (!('balanceAmount' in data) || (
+          'totalAmount' in data && 'amountReceived' in data
+          && data.balanceAmount is int
+          && data.balanceAmount == data.totalAmount - data.amountReceived
+        ))
+        && (!('paymentStatus' in data) || (
+          'totalAmount' in data && 'amountReceived' in data
+          && data.paymentStatus is string
+          && data.paymentStatus == (
+            data.amountReceived >= data.totalAmount
+              ? 'Paid'
+              : (data.amountReceived > 0 ? 'Partially Paid' : 'Pending')
+          )
+        ))
+        && (!('bookingDate' in data) || (data.bookingDate is string && data.bookingDate.size() <= 20))
+        && (!('remarks' in data) || (data.remarks is string && data.remarks.size() <= 300));
+    }
+
+    function isValidBooking(data, stallId) {
+      return data.keys().hasAll([
+          'stallNumber', 'ownerName', 'mobileNumber', 'category', 'itemsToBeSold',
+          'createdAt', 'updatedAt', 'createdBy', 'createdByName', 'updatedBy', 'updatedByName'
+        ])
+        && data.keys().hasOnly([
+          'stallNumber', 'ownerName', 'mobileNumber', 'category', 'itemsToBeSold',
+          'stallPrice', 'extraTables', 'extraElectricPoints',
+          'extraTableCharges', 'extraElectricCharges',
+          'totalAmount', 'amountReceived', 'balanceAmount',
+          'paymentStatus', 'bookingDate', 'remarks',
+          'createdAt', 'updatedAt', 'createdBy', 'createdByName', 'updatedBy', 'updatedByName'
+        ])
+        && data.stallNumber is int
+        && data.stallNumber >= 2 && data.stallNumber <= 57
+        && !(data.stallNumber in [1, 28, 39, 58])
+        && string(data.stallNumber) == stallId
+        && data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 100
+        && data.mobileNumber is string && data.mobileNumber.matches('^[0-9]{10}$')
+        && data.category == expectedCategoryForStall(data.stallNumber)
+        && data.itemsToBeSold is string && data.itemsToBeSold.size() >= 2 && data.itemsToBeSold.size() <= 300
+        && hasValidFinancialFieldsIfPresent(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidId(data.createdBy)
+        && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 80
+        && isValidId(data.updatedBy)
+        && data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 80;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'stallNumber', 'action', 'ownerName', 'mobileNumber', 'category',
+          'itemsToBeSold', 'summary', 'performedBy', 'performedByName',
+          'performedByEmail', 'performedAt'
+        ])
+        && data.keys().hasOnly([
+          'stallNumber', 'action', 'ownerName', 'mobileNumber', 'category',
+          'itemsToBeSold', 'summary', 'performedBy', 'performedByName',
+          'performedByEmail', 'performedAt'
+        ])
+        && data.stallNumber is int && data.stallNumber >= 2 && data.stallNumber <= 57
+        && (data.action == 'CREATED' || data.action == 'UPDATED' || data.action == 'CANCELLED')
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100
+        && data.mobileNumber is string && data.mobileNumber.matches('^[0-9]{10}$')
+        && data.category == expectedCategoryForStall(data.stallNumber)
+        && data.itemsToBeSold is string && data.itemsToBeSold.size() >= 1 && data.itemsToBeSold.size() <= 300
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300
+        && isValidId(data.performedBy)
+        && data.performedByName is string && data.performedByName.size() >= 1 && data.performedByName.size() <= 80
+        && data.performedByEmail is string && data.performedByEmail.size() >= 3 && data.performedByEmail.size() <= 120
+        && data.performedAt is timestamp;
+    }
+
+    function isValidSystemMeta(data) {
+      return data.keys().hasAll(['initialized', 'initializedAt', 'initializedBy'])
+        && data.keys().hasOnly(['initialized', 'initializedAt', 'initializedBy'])
+        && data.initialized is bool
+        && data.initializedAt is timestamp
+        && isValidId(data.initializedBy);
+    }
+
+    function isValidPublicStatus(data, docId) {
+      return docId == 'summary'
+        && data.keys().hasAll(['bookedStalls', 'updatedAt'])
+        && data.keys().hasOnly(['bookedStalls', 'updatedAt'])
+        && data.bookedStalls is list
+        && data.bookedStalls.size() <= 58
+        && (data.bookedStalls.size() == 0 || data.bookedStalls[0] is int)
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    match /committee_users/{uid} {
+      allow get: if isValidId(uid) && (isSuperAdmin() || (isSignedIn() && request.auth.uid == uid));
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(uid)
+        && isValidCommitteeUser(incoming(), uid)
+        && incoming().createdAt == request.time
+        && (
+          (isSuperAdmin() && incoming().createdBy == request.auth.uid)
+          || (
+            isSignedIn()
+            && request.auth.uid == uid
+            && incoming().role == 'committee'
+            && incoming().email == request.auth.token.email
+            && incoming().createdBy == request.auth.uid
+            && exists(/databases/$(database)/documents/committee_invites/$(request.auth.token.email))
+            && get(/databases/$(database)/documents/committee_invites/$(request.auth.token.email)).data.active == true
+          )
+        );
+      allow update: if isSuperAdmin()
+        && isValidId(uid)
+        && isValidCommitteeUser(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'role', 'active']);
+      allow delete: if isSuperAdmin() && isValidId(uid) && uid != request.auth.uid;
+    }
+
+    match /committee_invites/{email} {
+      allow get: if isValidEmailDocId(email) && (isSuperAdmin() || (isSignedIn() && request.auth.token.email == email));
+      allow list: if isSuperAdmin();
+      allow create: if isSuperAdmin()
+        && isValidEmailDocId(email)
+        && isValidCommitteeInvite(incoming(), email)
+        && incoming().createdAt == request.time
+        && incoming().createdBy == request.auth.uid;
+      allow update: if isSuperAdmin()
+        && isValidEmailDocId(email)
+        && isValidCommitteeInvite(incoming(), email)
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'active']);
+      allow delete: if isSuperAdmin() && isValidEmailDocId(email);
+    }
+
+    match /stalls/{stallId} {
+      allow get: if isValidId(stallId);
+      allow list: if true;
+      allow create: if isValidId(stallId)
+        && isValidStall(incoming(), stallId);
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /bookings/{stallId} {
+      allow get: if isValidId(stallId);
+      allow list: if true;
+      allow create: if isValidId(stallId)
+        && isBookableStallId(stallId)
+        && hasAllFinancialFields(incoming())
+        && isValidBooking(incoming(), stallId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(stallId)
+        && isBookableStallId(stallId)
+        && hasAllFinancialFields(incoming())
+        && isValidBooking(incoming(), stallId)
+        && incoming().stallNumber == existing().stallNumber
+        && incoming().category == existing().category
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdByName == existing().createdByName
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'ownerName', 'mobileNumber', 'itemsToBeSold',
+          'stallPrice', 'extraTables', 'extraElectricPoints',
+          'extraTableCharges', 'extraElectricCharges',
+          'totalAmount', 'amountReceived', 'balanceAmount',
+          'paymentStatus', 'bookingDate', 'remarks',
+          'updatedAt', 'updatedBy', 'updatedByName'
+        ]);
+      allow delete: if isValidId(stallId) && isBookableStallId(stallId);
+    }
+
+    match /booking_audit_logs/{logId} {
+      allow read, write: if false;
+    }
+
+    match /meta/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    match /public_status/{docId} {
+      allow get: if isValidId(docId) && docId == 'summary';
+      allow list: if false;
+      allow create, update: if isValidId(docId)
+        && isValidPublicStatus(incoming(), docId)
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

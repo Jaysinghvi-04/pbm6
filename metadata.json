@@ -1,0 +1,8 @@
+{
+  "name": "Pushp Baal Mela 6.0",
+  "description": "Private Stall Management Portal for Pushp Baal Mela 6.0, organised by Shri Devendra Dham, Udaipur, Rajasthan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
