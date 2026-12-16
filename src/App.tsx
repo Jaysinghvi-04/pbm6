@@ -262,6 +262,7 @@ export default function App() {
           tx.update(origRef, {
             ownerName: payload.ownerName,
             mobileNumber: payload.mobileNumber,
+            category: fixedCategory,
             itemsToBeSold: payload.itemsToBeSold,
             stallPrice: financials.stallPrice,
             extraTables: financials.extraTables,

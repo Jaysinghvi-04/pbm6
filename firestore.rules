@@ -96,7 +96,7 @@ service cloud.firestore {
     }
 
     function expectedCategoryForStall(stallNumber) {
-      return (stallNumber >= 55 && stallNumber <= 57)
+      return (stallNumber == 56 || stallNumber == 57)
         ? 'Games'
         : (stallNumber >= 44 && stallNumber <= 53)
         ? 'Food'
@@ -106,7 +106,7 @@ service cloud.firestore {
     }
 
     function expectedPriceForStall(stallNumber) {
-      return (stallNumber >= 55 && stallNumber <= 57)
+      return (stallNumber == 56 || stallNumber == 57)
         ? 1100
         : (stallNumber >= 44 && stallNumber <= 53)
         ? 2500
@@ -310,13 +310,12 @@ service cloud.firestore {
         && hasAllFinancialFields(incoming())
         && isValidBooking(incoming(), stallId)
         && incoming().stallNumber == existing().stallNumber
-        && incoming().category == existing().category
         && incoming().createdAt == existing().createdAt
         && incoming().createdBy == existing().createdBy
         && incoming().createdByName == existing().createdByName
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'ownerName', 'mobileNumber', 'itemsToBeSold',
+          'ownerName', 'mobileNumber', 'category', 'itemsToBeSold',
           'stallPrice', 'extraTables', 'extraElectricPoints',
           'extraTableCharges', 'extraElectricCharges',
           'totalAmount', 'amountReceived', 'balanceAmount',

@@ -93,7 +93,7 @@ const RAW_PRICING: Record<
   52: { category: 'Food', stallType: 'Regular', price: 2500, isBookable: true },
   53: { category: 'Food', stallType: 'Regular', price: 2500, isBookable: true },
   54: { category: 'Shopping', stallType: 'Corner', price: 5000, isBookable: true },
-  55: { category: 'Games', stallType: 'Regular', price: 1100, isBookable: true },
+  55: { category: 'Shopping', stallType: 'Regular', price: 3300, isBookable: true },
   56: { category: 'Games', stallType: 'Regular', price: 1100, isBookable: true },
   57: { category: 'Games', stallType: 'Regular', price: 1100, isBookable: true },
   58: {
@@ -198,11 +198,13 @@ const lowerRightStalls: StallCatalogItem[] = Array.from({ length: 10 }, (_, idx)
   );
 });
 
-// Lower-left row stalls 58 down to 54 (58: top-left L, 57-55: double horizontal bars, 54: top-right L)
+// Lower-left row stalls 58 down to 54 (58: top-left L, 57-56: double horizontal bars, 55: top-left L, 54: top-right L)
 const lowerLeftStalls: StallCatalogItem[] = Array.from({ length: 5 }, (_, idx) => {
   const stallNumber = 58 - idx;
   const deskLayout: StallCatalogItem['deskLayout'] =
-    stallNumber === 58 || stallNumber === 54 ? 'l-tall' : 'double-horizontal';
+    stallNumber === 58 || stallNumber === 55 || stallNumber === 54
+      ? 'l-tall'
+      : 'double-horizontal';
   const deskMirror: StallCatalogItem['deskMirror'] = stallNumber === 54 ? 'right' : 'left';
   return makeStall(
     stallNumber,
